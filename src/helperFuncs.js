@@ -22,6 +22,7 @@ const CHANNEL_CONTEXT_KEYS = [
     "name",
     "transcoding",
     "number",
+    "showSettings", // per-show playback options (e.g. cropTo43) needed by the players
 ];
 
 module.exports.random = random;
@@ -168,6 +169,7 @@ function createLineup(programPlayTime, obj, channel, fillers, isFirst) {
                         plexFile: activeProgram.plexFile,
                         file: activeProgram.file,
                         ratingKey: activeProgram.ratingKey,
+                        showTitle: activeProgram.showTitle,
                         start:  timeElapsed,
                         streamDuration: activeProgram.duration - timeElapsed,
                         beginningOffset: beginningOffset,

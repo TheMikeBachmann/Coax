@@ -105,7 +105,7 @@ export default function PlexLibrary({ programs = [], showSettings = {}, onAdd, o
   const [settingsOpenFor, setSettingsOpenFor] = useState<string | null>(null)
 
   const updateShowSetting = (title: string, setting: ShowSetting) => {
-    const isEmpty = !setting.allowedDays && !setting.allowedStart && !setting.allowedEnd && !setting.forceOrder
+    const isEmpty = !setting.allowedDays && !setting.allowedStart && !setting.allowedEnd && !setting.forceOrder && !setting.cropTo43
     if (isEmpty) {
       const next = { ...showSettings }
       delete next[title]
@@ -385,7 +385,7 @@ export default function PlexLibrary({ programs = [], showSettings = {}, onAdd, o
                         const uniqueCount    = new Set(eps.map(epKey)).size
                         const showSetting    = showSettings[showTitle]
                         const isOpen         = settingsOpenFor === showTitle
-                        const hasSettings    = !!(showSetting?.allowedDays || showSetting?.allowedStart || showSetting?.allowedEnd || showSetting?.forceOrder)
+                        const hasSettings    = !!(showSetting?.allowedDays || showSetting?.allowedStart || showSetting?.allowedEnd || showSetting?.forceOrder || showSetting?.cropTo43)
                         const hasTimeR       = !!(showSetting?.allowedStart || showSetting?.allowedEnd)
                         const allowedDays    = showSetting?.allowedDays
                         const DAY_LABELS     = ['Su','Mo','Tu','We','Th','Fr','Sa']
@@ -479,6 +479,15 @@ export default function PlexLibrary({ programs = [], showSettings = {}, onAdd, o
                                     onChange={e => updateShowSetting(showTitle, { ...showSetting, forceOrder: e.target.checked || undefined })}
                                   />
                                   <span className="text-xs text-gray-400">Always play episodes in order</span>
+                                </label>
+                                {/* Crop to 4:3 */}
+                                <label className="flex items-center gap-1.5 cursor-pointer" title="For 4:3 shows stored in a 16:9 frame with black side bars: crops the sides so the picture fills a 4:3 screen">
+                                  <input
+                                    type="checkbox"
+                                    checked={!!showSetting?.cropTo43}
+                                    onChange={e => updateShowSetting(showTitle, { ...showSetting, cropTo43: e.target.checked || undefined })}
+                                  />
+                                  <span className="text-xs text-gray-400">Crop to 4:3 (remove baked-in side bars)</span>
                                 </label>
                               </div>
                             )}

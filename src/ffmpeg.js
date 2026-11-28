@@ -63,6 +63,10 @@ class FFMPEG extends events.EventEmitter {
         this.volumePercent =  this.opts.audioVolumePercent;
         this.hasBeenKilled = false;
         this.audioOnly = false;
+        this.cropTo43 = false;
+    }
+    setCropTo43(cropTo43) {
+        this.cropTo43 = !!cropTo43;
     }
     setAudioOnly(audioOnly) {
         this.audioOnly = audioOnly;
@@ -325,6 +329,31 @@ class FFMPEG extends events.EventEmitter {
                 ffmpegArgs.push(`-i`, `${watermark.url}`  );
                 overlayFile = inputFiles++;
                 this.ensureResolution = true;
+            }
+
+            // Crop to 4:3 (per-show setting): center-crop the sides of a frame
+            // that is wider than 4:3, e.g. 4:3 content stored in a 16:9 frame
+            // with baked-in pillarbox bars. Width is computed in stored pixels,
+            // so anamorphic sources still end up 4:3 on screen.
+            if (
+                this.cropTo43
+                && (typeof(streamUrl.errorTitle) === 'undefined')
+                && !streamStats.audioOnly
+                && (this.audioOnly !== true)
+                && iW > 0 && iH > 0
+            ) {
+                let pP = streamStats.pixelP || 1;
+                let pQ = streamStats.pixelQ || 1;
+                let displayAspect = (iW * pP) / (iH * pQ);
+                if (displayAspect > 4/3 + 0.01) {
+                    let cropW = Math.round( (iH * 4 * pQ) / (3 * pP) );
+                    cropW -= cropW % 2;
+                    let cropX = Math.floor( (iW - cropW) / 4 ) * 2;
+                    videoComplex += `;${currentVideo}crop=${cropW}:${iH}:${cropX}:0[cropped43]`;
+                    currentVideo = "[cropped43]";
+                    console.log(`Crop to 4:3: ${iW}x${iH} -> ${cropW}x${iH} (x offset ${cropX})`);
+                    iW = cropW;
+                }
             }
 
             // Resolution fix: Add scale filter, current stream becomes [siz]

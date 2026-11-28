@@ -58,6 +58,7 @@ export interface ShowSetting {
   allowedStart?: string    // "HH:MM" 24 h; omitted means no time restriction
   allowedEnd?: string      // "HH:MM" 24 h
   forceOrder?: boolean     // always play episodes in season/episode order
+  cropTo43?: boolean       // crop baked-in side bars: center-crop wider-than-4:3 video to 4:3 before scaling
 }
 
 export interface Channel {

@@ -31,4 +31,12 @@ function isShowBlocked(showSettings, program, t) {
     return false;
 }
 
-module.exports = { parseTimeMin, isShowBlocked, MINUTE };
+// Returns true if this lineup item's show is set to be center-cropped to 4:3
+// (4:3 content stored in a 16:9 frame with baked-in side bars).
+function shouldCropTo43(showSettings, item) {
+    if (!showSettings || !item || item.isOffline || !item.showTitle) return false;
+    const settings = showSettings[item.showTitle];
+    return !!(settings && settings.cropTo43);
+}
+
+module.exports = { parseTimeMin, isShowBlocked, shouldCropTo43, MINUTE };

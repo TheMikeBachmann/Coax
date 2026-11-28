@@ -9,6 +9,7 @@ const PlexTranscoder = require('./plexTranscoder')
 const EventEmitter = require('events');
 const helperFuncs = require('./helperFuncs')
 const FFMPEG = require('./ffmpeg')
+const { shouldCropTo43 } = require('./services/show-settings-helpers')
 const constants = require('./constants');
 
 let USED_CLIENTS = {};
@@ -63,6 +64,7 @@ class PlexPlayer {
             let watermark = this.context.watermark;
             let ffmpeg = new FFMPEG(ffmpegSettings, channel);  // Set the transcoder options
             ffmpeg.setAudioOnly( this.context.audioOnly );
+            ffmpeg.setCropTo43( shouldCropTo43(channel.showSettings, lineupItem) );
             this.ffmpeg = ffmpeg;
             let streamDuration;
             if (typeof(lineupItem.streamDuration)!=='undefined') {
