@@ -1,4 +1,5 @@
 
+const overrideService = require('./services/override-service')
 const express = require('express')
 const path = require('path')
 const fs = require('fs')
@@ -249,6 +250,52 @@ function api(db, channelService, fillerDB, customShowDB, xmltvInterval,  guideSe
       } catch(err) {
         console.error(err);
        res.status(500).send("error");
+      }
+    })
+    // Break-in overrides (services/override-service.js)
+    // GET    /api/overrides                      -> active break-ins
+    // POST   /api/channel/:number/override      body: { showTitle, season, episode } | { ratingKey }, optional offsetSec
+    // DELETE /api/channel/:number/override      -> back to the regular schedule
+    router.get('/api/overrides', async (req, res) => {
+      try {
+        res.send(overrideService.list());
+      } catch (err) {
+        console.error(err);
+        res.status(500).send("error");
+      }
+    })
+    router.post('/api/channel/:number/override', async (req, res) => {
+      try {
+        let number = parseInt(req.params.number, 10);
+        let channel = await channelService.getChannel(number);
+        if (channel == null) {
+          return res.status(404).send({ error: "Channel not found" });
+        }
+        let body = req.body || {};
+        let program;
+        try {
+          program = overrideService.constructor.findProgram(channel, body);
+        } catch (e) {
+          return res.status(400).send({ error: e.message });
+        }
+        if (program == null) {
+          return res.status(404).send({ error: "No matching program in this channel's lineup" });
+        }
+        let offsetMs = Math.round((Number(body.offsetSec) || 0) * 1000);
+        res.send(overrideService.set(number, program, offsetMs));
+      } catch (err) {
+        console.error(err);
+        res.status(500).send({ error: "error" });
+      }
+    })
+    router.delete('/api/channel/:number/override', async (req, res) => {
+      try {
+        let number = parseInt(req.params.number, 10);
+        let cleared = overrideService.clear(number, 'cleared via API');
+        res.status(cleared ? 200 : 404).send({ cleared: cleared });
+      } catch (err) {
+        console.error(err);
+        res.status(500).send({ error: "error" });
       }
     })
     router.get('/api/channel/programless/:number', async (req, res) => {

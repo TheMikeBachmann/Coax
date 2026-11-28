@@ -6,6 +6,7 @@ const constants = require('./constants')
 const fs = require('fs')
 const ProgramPlayer = require('./program-player');
 const channelCache  = require('./channel-cache')
+const overrideService = require('./services/override-service')
 const wereThereTooManyAttempts = require('./throttler');
 
 module.exports = { router: video, shutdown: shutdown }
@@ -196,7 +197,10 @@ function video( channelService, fillerDB, db, programmingService, activeChannelS
 
         // Get video lineup (array of video urls with calculated start times and durations.)
 
+      // Per-request (was an implicit global shared by concurrent streams).
+      let lineupItem = null;
       let prog = null;
+      let isOverride = false;
       let brandChannel = channel;
       let redirectChannels = [];
       let upperBounds = [];
@@ -223,13 +227,23 @@ function video( channelService, fillerDB, db, programmingService, activeChannelS
             start: 0,
         };
       } else {
-        lineupItem = channelCache.getCurrentLineupItem( channel.number, t0);
+        // Break-in override (see services/override-service.js) beats the
+        // cache and the schedule.
+        let override = overrideService.getActive(channel.number, t0);
+        if (override != null) {
+            isOverride = true;
+            prog = { program: override.program, timeElapsed: override.timeElapsed, programIndex: -1 };
+            redirectChannels = [ helperFuncs.generateChannelContext(channel) ];
+            upperBounds = [ override.program.duration - override.timeElapsed ];
+        } else {
+            lineupItem = channelCache.getCurrentLineupItem( channel.number, t0);
+        }
       }
       if (lineupItem != null) {
           redirectChannels = lineupItem.redirectChannels;
           upperBounds = lineupItem.upperBounds;
           brandChannel = redirectChannels[ redirectChannels.length -1];
-      } else {
+      } else if (!isOverride) {
         prog = programmingService.getCurrentProgramAndTimeElapsed(t0, channel);
         activeChannelService.peekChannel(t0, channel.number);
 
@@ -320,7 +334,7 @@ function video( channelService, fillerDB, db, programmingService, activeChannelS
         }
       }
 
-        if ( !isBetween && !isLoading && (lineupItem != null) ) {
+        if ( !isBetween && !isLoading && !isOverride && (lineupItem != null) ) {
             let upperBound = 1000000000;
             let beginningOffset = 0;
             if (typeof(lineupItem.beginningOffset) !== 'undefined') {
@@ -362,7 +376,7 @@ function video( channelService, fillerDB, db, programmingService, activeChannelS
         }
         console.log("=========================================================");
 
-        if (! isLoading && ! isBetween) {
+        if (! isLoading && ! isBetween && ! isOverride) {
             channelCache.recordPlayback(programPlayTimeDB, channel.number, t0, lineupItem);
         }
         if (wereThereTooManyAttempts(session, lineupItem)) {
@@ -459,9 +473,20 @@ function video( channelService, fillerDB, db, programmingService, activeChannelS
             };
             channelService.on("channel-update", listener);
 
+            // A break-in starting or ending on this channel ends the current
+            // segment; the concat playlist then requests the next one.
+            let overrideListener = (data) => {
+                if (data.channelNumber == channel.number) {
+                    console.log("Break-in changed on the playing channel, ending the current segment.");
+                    setTimeout(stop, 100);
+                }
+            };
+            overrideService.on("override", overrideListener);
+
             let oldStop = stop;
             stop = () => {
                 channelService.removeListener("channel-update", listener);
+                overrideService.removeListener("override", overrideListener);
                 if (!stopDetected) {
                     stopDetected = true;
                     let t1 = new Date().getTime();
