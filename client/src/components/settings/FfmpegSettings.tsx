@@ -167,6 +167,21 @@ export default function FfmpegSettings() {
             {DEINTERLACE_OPTIONS.map(o => <option key={o} value={o}>{o || 'None'}</option>)}
           </select>
         </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-400 mb-1" title="Evens out volume between shows and channels (EBU R128 loudnorm, applied while transcoding audio)">Loudness Normalization</label>
+          <select value={settings.loudnessNormalization ?? 'off'} onChange={e => update({ loudnessNormalization: e.target.value as 'off' | 'loudnorm' })} className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm">
+            <option value="off">Off</option>
+            <option value="loudnorm">loudnorm (EBU R128)</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-400 mb-1">Loudness Target (LUFS)</label>
+          <input type="number" step="1" min={-70} max={-5}
+            value={settings.loudnessTarget ?? -23}
+            disabled={(settings.loudnessNormalization ?? 'off') === 'off'}
+            onChange={e => update({ loudnessTarget: Number(e.target.value) })}
+            className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm disabled:opacity-50" />
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-x-8 gap-y-2">

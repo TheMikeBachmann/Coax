@@ -393,6 +393,8 @@ function ffmpeg() {
         logFfmpeg: false,
         enableFFMPEGTranscoding: true,
         audioVolumePercent: 100,
+        loudnessNormalization: "off",
+        loudnessTarget: -23,
         videoEncoder: "mpeg2video",
         audioEncoder: "ac3",
         targetResolution: "1920x1080",

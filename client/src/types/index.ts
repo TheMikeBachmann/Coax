@@ -139,6 +139,8 @@ export interface FfmpegSettings {
   errorScreen?: string
   errorAudio?: string
   deinterlaceFilter?: string
+  loudnessNormalization?: 'off' | 'loudnorm'   // EBU R128 loudnorm in the audio re-encode
+  loudnessTarget?: number                       // integrated loudness target in LUFS (default -23)
   lock?: boolean
   _id?: string
 }

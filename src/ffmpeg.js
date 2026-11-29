@@ -455,6 +455,29 @@ class FFMPEG extends events.EventEmitter {
             }
 
 
+            // Loudness normalization (ffmpeg settings: loudnessNormalization /
+            // loudnessTarget). Single-pass EBU R128 loudnorm in the same audio
+            // re-encode, so every program and filler lands near the same
+            // integrated loudness. loudnorm works at 192 kHz internally, so
+            // resample back to the output rate. Not applied to generated
+            // error/offline audio.
+            if (
+                (this.opts.loudnessNormalization === 'loudnorm')
+                && (this.opts.enableFFMPEGTranscoding === true)
+                && (typeof(streamUrl.errorTitle) === 'undefined')
+            ) {
+                let target = Number(this.opts.loudnessTarget);
+                if (!isFinite(target) || target > -5 || target < -70) {
+                    target = -23;
+                }
+                let sr = Number(this.opts.audioSampleRate) || 48;
+                if (sr < 1000) {
+                    sr = Math.round(sr * 1000);
+                }
+                audioComplex += `;${currentAudio}loudnorm=I=${target}:TP=-2:LRA=11,aresample=${sr}[loudnormed]`;
+                currentAudio = '[loudnormed]';
+            }
+
             if (this.volumePercent != 100) {
                 var f = this.volumePercent / 100.0;
                 audioComplex += `;${currentAudio}volume=${f}[boosted]`;
