@@ -20,6 +20,7 @@ class PlexTranscoder {
         this.key = (lineupItem.key || '').replace(/\/children$/, '')
         this.metadataPath = `${server.uri}${lineupItem.key}?X-Plex-Token=${server.accessToken}`
         this.plexFile = `${server.uri}${lineupItem.plexFile}?X-Plex-Token=${server.accessToken}`
+        this.storedPart = lineupItem.plexFile
         if (typeof(lineupItem.file)!=='undefined') {
             this.file = lineupItem.file.replace(settings.pathReplace, settings.pathReplaceWith)
         }
@@ -377,12 +378,32 @@ lang=en`
                         this.mediaHasNoVideo = true;
                     }
                 }
+                this.refreshPlexFile(metadata);
             }
         } catch (err) {
             console.error("Error when getting album art", err);
         }
 
 
+    }
+
+    // The channel stores each program's Plex part path when it is built. When
+    // the file is later replaced (upgrade, rename), Plex gives it a new part
+    // id and the stored path returns 404, so direct play shows the error
+    // screen. Use the part Plex lists now for this item instead.
+    refreshPlexFile(metadata) {
+        try {
+            let parts = [];
+            (metadata.Media || []).forEach( (m) => (m.Part || []).forEach( (p) => parts.push(p) ) );
+            let keys = parts.map( (p) => p.key ).filter( (k) => typeof(k) === 'string' && k.length > 0 );
+            if (keys.length == 0 || keys.includes(this.storedPart)) {
+                return;
+            }
+            this.log(`Stored part ${this.storedPart} is gone in Plex; using current part ${keys[0]}`);
+            this.plexFile = `${this.server.uri}${keys[0]}?X-Plex-Token=${this.server.accessToken}`;
+        } catch (err) {
+            console.error("Could not refresh the Plex part path", err);
+        }
     }
 
     async getDecision(directPlay) {
