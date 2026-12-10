@@ -148,6 +148,19 @@ class FFMPEG extends events.EventEmitter {
             let videoFile = -1;
             let overlayFile = -1;
             if ( typeof(streamUrl.errorTitle) === 'undefined') {
+                // Plex sometimes closes a direct-file connection partway
+                // through ("Stream ends prematurely at X, should be Y").
+                // Without reconnecting, ffmpeg treats that as EOF; apad then
+                // fills the rest of the slot with silence and the TV shows a
+                // frozen frame until the slot ends. Resume from the same byte
+                // offset instead (http inputs only; options precede -i).
+                if (/^https?:\/\//i.test(String(streamUrl))) {
+                    ffmpegArgs.push(
+                        `-reconnect`, `1`,
+                        `-reconnect_on_network_error`, `1`,
+                        `-reconnect_delay_max`, `10`,
+                    );
+                }
                 ffmpegArgs.push(`-i`, streamUrl);
                 videoFile = inputFiles++;
                 audioFile = videoFile;
@@ -535,6 +548,15 @@ class FFMPEG extends events.EventEmitter {
                     `-c:v`, (transcodeVideo ? this.opts.videoEncoder : 'copy'),
                     `-sc_threshold`, `1000000000`,
                 );
+                // Always emit 8-bit 4:2:0 when encoding. Without this, 10-bit
+                // sources (e.g. HEVC Main 10) come out as H.264 High 10, so the
+                // channel stream switches bit depth at program boundaries.
+                // Players (Raspberry Pi mpv) can freeze on that switch, and
+                // 10-bit x264 is much slower. Error/still streams already set
+                // yuv420p above; repeating it is harmless.
+                if (transcodeVideo) {
+                    ffmpegArgs.push('-pix_fmt', 'yuv420p');
+                }
                 // do not use -tune stillimage for nv
                 if (stillImage && ! this.opts.videoEncoder.toLowerCase().includes("nv") ) {
                     ffmpegArgs.push('-tune', 'stillimage');
